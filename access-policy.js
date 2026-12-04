@@ -1,15 +1,16 @@
-// Este filtro evita mostrar el portal con una cuenta no autorizada.
-// La autorización de los datos también se aplica en las reglas de Firestore.
-export const allowedEmails = Object.freeze([
-  'alexludenah@gmail.com',
-  'coord.fis@sacooliveros.edu.pe'
+const roles = new Map([
+  ['alexludenah@gmail.com', 'area'],
+  ['coord.fis@sacooliveros.edu.pe', 'fisica']
 ]);
 
+export function roleFor(claims) {
+  if (claims?.email_verified !== true || claims.firebase?.sign_in_provider !== 'google.com'
+      || typeof claims.email !== 'string') return null;
+  return roles.get(claims.email.toLowerCase()) ?? null;
+}
+
 export function canEnter(claims) {
-  return claims?.email_verified === true
-    && claims?.firebase?.sign_in_provider === 'google.com'
-    && typeof claims.email === 'string'
-    && allowedEmails.includes(claims.email.toLowerCase());
+  return roleFor(claims) !== null;
 }
 
 export function createAccessController({ getClaims, readPortal, clearPortal, showLogin, showPortal, signOut }) {
@@ -26,12 +27,14 @@ export function createAccessController({ getClaims, readPortal, clearPortal, sho
     try {
       const claims = await getClaims(user);
       if (current !== generation) return;
-      if (!canEnter(claims)) {
+      const role = roleFor(claims);
+      if (!role) {
         showLogin('Esta cuenta no tiene permiso para ingresar.', false);
         await signOut();
         return;
       }
-      const record = await readPortal();
+      const record = ['area', 'fisica'].includes(role)
+        ? await readPortal() : { programas: [], tipos: [] };
       if (current !== generation) return;
       // La consola permite pegar todos los materiales en un único campo de texto.
       const data = typeof record?.contenido === 'string'
@@ -40,7 +43,7 @@ export function createAccessController({ getClaims, readPortal, clearPortal, sho
       if (!data || !Array.isArray(data.programas) || !Array.isArray(data.tipos)) {
         throw new Error('portal/not-configured');
       }
-      showPortal(data, claims.email);
+      showPortal(data, claims.email, role);
     } catch (error) {
       if (current !== generation) return;
       clearPortal();

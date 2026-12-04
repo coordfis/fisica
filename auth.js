@@ -1,6 +1,6 @@
 import { firebaseConfig, portalDocument } from './firebase-config.js';
-import { createAccessController } from './access-policy.js';
-import { startPortal } from './app.js?v=20261123-diraje';
+import { createAccessController } from './access-policy.js?v=ct1';
+import { startPortal } from './app.js?v=ct1';
 
 const screen = document.querySelector('#auth-screen');
 const portal = document.querySelector('#portal');
@@ -17,7 +17,7 @@ function clearPortal() {
   document.querySelector('#navigation').replaceChildren();
   document.querySelector('main').replaceChildren();
   document.querySelector('#session-email').textContent = '';
-  document.title = 'Ingreso · Física 2027';
+  document.title = 'Ingreso · CT 2027';
 }
 
 function showLogin(message, pending) {
@@ -54,9 +54,22 @@ try {
     },
     clearPortal,
     showLogin,
-    showPortal(data, email) {
+    showPortal(data, email, role) {
       notice = '';
-      disposePortal = startPortal(data);
+      const collectionFor = course => firestoreSdk.collection(db, 'cursosCT', course, 'materiales');
+      disposePortal = startPortal(data, role, {
+        watch(course, onData, onError) {
+          return firestoreSdk.onSnapshot(collectionFor(course), { includeMetadataChanges: true }, snapshot => {
+            // Solo mostrar resultados confirmados por el servidor para esta sesión.
+            if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+              onData(snapshot.docs.map(doc => doc.data()));
+            }
+          }, onError);
+        },
+        save(course, material) {
+          return firestoreSdk.addDoc(collectionFor(course), material);
+        }
+      });
       document.querySelector('#session-email').textContent = email;
       screen.hidden = true;
       portal.hidden = false;

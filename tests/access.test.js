@@ -95,3 +95,18 @@ test('un fallo de red o datos incompletos mantiene el portal cerrado', async () 
     assert.equal(h.events.some(e => Array.isArray(e) && e[0] === 'portal'), false);
   }
 });
+
+test('entrega a la interfaz el rol de la cuenta verificada', async () => {
+  for (const [email, role] of [
+    ['AlexLudenah@gmail.com', 'area'],
+    ['coord.fis@sacooliveros.edu.pe', 'fisica']
+  ]) {
+    const sessions = [];
+    const h = harness({
+      getClaims: async () => claims(email),
+      showPortal: (...args) => sessions.push(args)
+    });
+    await h.update({});
+    assert.deepEqual(sessions, [[portal, email, role]]);
+  }
+});

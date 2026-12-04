@@ -1,5 +1,8 @@
-export function startPortal(data) {
-  'use strict';
+import { courses, mountMaterials } from './materials.js';
+
+export function startPortal(data, role, store) {
+  const permitted = role === 'area' ? Object.keys(courses) : [role];
+  let leaveMaterials;
 
   const { tipos } = data;
   const siteDiraje = {
@@ -27,10 +30,6 @@ export function startPortal(data) {
       return false;
     }
   };
-  const allResources = program => (program.grados
-    ? program.grados.flatMap(grade => grade.recursos)
-    : program.recursos).filter(valid);
-
   const main = document.querySelector('main');
   const sidebar = document.querySelector('#sidebar');
   const overlay = document.querySelector('#overlay');
@@ -57,27 +56,6 @@ export function startPortal(data) {
   }
   document.addEventListener('keydown', handleEscape);
 
-  function programCard(program, index) {
-    const count = allResources(program).length;
-    return '<a class="program-card" href="#' + program.id + '" aria-label="Abrir ' + esc(program.nombre) + '">'
-      + '<div class="card-top"><span class="program-number">' + String(index + 1).padStart(2, '0') + '</span>'
-      + '<span class="badge' + (count ? ' is-ready' : '') + '">' + (count ? count + ' enlace' + (count !== 1 ? 's' : '') : 'Por incorporar') + '</span></div>'
-      + '<div class="card-label">' + esc(program.etiqueta) + '</div>'
-      + '<h3>' + esc(program.nombre) + '</h3><p>' + esc(program.descripcion) + '</p>'
-      + '<div class="card-bottom"><span>' + (program.grados ? '1.º a 5.º de secundaria' : 'Libros, tareas y más') + '</span><span class="card-action">Ingresar</span></div></a>';
-  }
-
-  function home() {
-    main.innerHTML = '<section class="hero" aria-labelledby="home-title"><div class="hero-copy">'
-      + '<div class="eyebrow">COORDINACIÓN ACADÉMICA · FÍSICA</div>'
-      + '<h1 id="home-title">Preparar juntos.<br><span>Enseñar mejor.</span></h1>'
-      + '<p>El punto de encuentro de nuestra plana de Física.<br>Todos los materiales de 2027, en un solo lugar.</p>'
-      + '<div class="hero-tags"><span>' + programas.length + ' programas</span><span>5 grados de secundaria</span><span>Un mismo equipo</span></div>'
-      + '</div><div class="hero-year" aria-hidden="true">2027</div></section><section aria-labelledby="programas-title"><div class="section-heading">'
-      + '<h2 id="programas-title">Nuestros programas</h2><p>Elige un programa para consultar sus materiales.</p></div>'
-      + '<div class="program-grid">' + programas.map(programCard).join('') + '</div></section>';
-  }
-
   function detail(program, gradeId) {
     const grade = program.grados?.find(item => item.id === gradeId) || program.grados?.[0];
     const resources = (grade ? grade.recursos : program.recursos).filter(valid);
@@ -89,7 +67,7 @@ export function startPortal(data) {
       .map(resource => '<a class="resource-tile" href="' + esc(resource.url)
         + '" target="_blank" rel="noopener noreferrer"><span class="tile-label">MATERIAL DE TRABAJO</span><h3>' + esc(resource.titulo) + '</h3><span class="tile-caption">Abrir en una nueva pestaña</span></a>')).join('');
 
-    main.innerHTML = '<a class="back" href="#inicio">Todos los programas</a>'
+    main.innerHTML = '<a class="back" href="#curso/fisica">Materiales de Física</a>'
       + '<section aria-labelledby="detail-title"><div class="detail-head"><p class="detail-label">' + esc(program.etiqueta) + '</p><h1 id="detail-title">'
       + esc(program.nombre) + '</h1><p>' + esc(program.descripcion) + '</p></div>' + tabs
       + '<div class="resources-heading"><h2>' + (grade ? esc(grade.nombre) : 'Materiales del programa')
@@ -102,15 +80,22 @@ export function startPortal(data) {
   function route() {
     const [routeId, gradeId] = location.hash.slice(1).split('/');
     const id = routeId === 'vacaciones-utiles' ? 'vacaciones-diverticreativas' : routeId;
-    const program = programas.find(item => item.id === id);
-    document.querySelector('#navigation').innerHTML = '<a href="#inicio" class="' + (!program ? 'active' : '')
-      + '" ' + (!program ? 'aria-current="page"' : '') + '>Vista general</a><div class="nav-divider"></div>'
-      + programas.map(item => '<a href="#' + item.id + '" class="' + (program === item ? 'active' : '')
-        + '" ' + (program === item ? 'aria-current="page"' : '') + '>' + esc(item.nombre) + '</a>').join('');
-    document.querySelector('#breadcrumb').textContent = program ? program.nombre : 'Materiales 2027';
-    document.title = (program ? program.nombre : 'Física 2027') + ' · Saco Oliveros';
+    leaveMaterials?.();
+    leaveMaterials = undefined;
+    const program = permitted.includes('fisica') && programas.find(item => item.id === id);
+    const course = routeId === 'curso' && permitted.includes(gradeId) ? gradeId : permitted[0];
+    const navLink = (hash, label, active) => '<a href="#' + encodeURIComponent(hash).replace('%2F', '/')
+      + '"' + (active ? ' class="active" aria-current="page"' : '') + '>' + esc(label) + '</a>';
+    document.querySelector('#navigation').innerHTML = permitted.map(key =>
+      navLink('curso/' + key, courses[key], !program && course === key)).join('')
+      + (permitted.includes('fisica') && programas.length
+        ? '<div class="workspace-label legacy-label">PROGRAMAS DE FÍSICA</div>'
+          + programas.map(item => navLink(item.id, item.nombre, item === program)).join('') : '');
+    const title = program ? program.nombre : courses[course];
+    document.querySelector('#breadcrumb').textContent = title;
+    document.title = title + ' · Área de CT';
     if (program) detail(program, gradeId);
-    else home();
+    else leaveMaterials = mountMaterials(main, course, role, store);
     closeMenu();
     window.scrollTo(0, 0);
   }
@@ -129,6 +114,7 @@ export function startPortal(data) {
   window.addEventListener('hashchange', handleRoute);
   route();
   return () => {
+    leaveMaterials?.();
     window.removeEventListener('hashchange', handleRoute);
     document.removeEventListener('keydown', handleEscape);
     skip.removeEventListener('click', handleSkip);
