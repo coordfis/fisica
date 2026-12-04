@@ -10,10 +10,10 @@ const grades = Object.freeze({
 const gradeOrder = Object.keys(grades);
 const listFormat = new Intl.ListFormat('es');
 
-function checkboxes(legend, name, entries, checked) {
+function checkboxes(legend, name, entries) {
   const inputs = Object.entries(entries).map(([id, label]) =>
     '<label><input type="checkbox" name="' + name + '" value="' + id + '"'
-      + (id === checked ? ' checked' : '') + '> ' + label + '</label>').join('');
+      + '> ' + label + '</label>').join('');
   return '<fieldset class="course-options"><legend>' + legend + '</legend><div>' + inputs + '</div></fieldset>';
 }
 
@@ -54,14 +54,6 @@ export function mountMaterials(main, course, role, store) {
   main.innerHTML = '<header class="detail-head"><p class="detail-label">'
     + (admin ? 'COORDINACIÓN DE ÁREA' : 'COORDINACIÓN DE PLANA')
     + '</p>' + (admin ? '<h1>Bienvenido, Carlos Ceverino</h1>' : '<h1>Materiales de ' + name + '</h1>') + '</header>'
-    + (admin ? '<form class="material-form"><h2>Agregar enlace</h2>'
-      + checkboxes('Cursos destinatarios', 'curso', courses, course)
-      + checkboxes('Grados destinatarios', 'grado', grades)
-      + '<div class="form-fields">'
-      + '<label>Tipo de material<select name="tipo">' + options(types) + '</select></label>'
-      + '<label class="wide">Título del material<input name="titulo" maxlength="160" required></label>'
-      + '<label class="wide">Enlace<input name="url" type="url" maxlength="2048" placeholder="https://" required></label></div>'
-      + '<button type="submit">Publicar enlace</button><p role="status" class="feedback"></p></form>' : '')
     + '<section><div class="section-heading"><h2>Enlaces de ' + name + '</h2></div>'
     + '<div class="filters"><label>Grado<select id="filter-grade"><option value="">Todos los grados</option>'
     + options(grades) + '</select></label><label>Tipo de material<select id="filter-type"><option value="">Todos los tipos</option>'
@@ -105,51 +97,63 @@ export function mountMaterials(main, course, role, store) {
       : 'No se pudieron cargar los enlaces. Revisa tu conexión y vuelve a ingresar.';
   });
 
-  if (admin) {
-    const form = main.querySelector('form');
-    const fields = form.elements;
-    const feedback = form.querySelector('.feedback');
-    const button = form.querySelector('button');
-    form.onsubmit = async event => {
-      event.preventDefault();
-      if (button.disabled) return;
-      const selection = new FormData(form);
-      const selected = selection.getAll('curso');
-      if (!selected.length) {
-        feedback.textContent = 'Marca al menos un curso para publicar el enlace.';
-        form.querySelector('[name="curso"]').focus();
-        return;
-      }
-      const selectedGrades = selection.getAll('grado');
-      if (!selectedGrades.length) {
-        feedback.textContent = 'Marca al menos un grado para publicar el enlace.';
-        form.querySelector('[name="grado"]').focus();
-        return;
-      }
-      const material = { grados: selectedGrades, tipo: fields.tipo.value,
-        titulo: fields.titulo.value.trim(), url: fields.url.value.trim() };
-      if (!material.titulo || !safeUrl(material.url)) {
-        feedback.textContent = 'Escribe un título y un enlace que comience con https:// o http://.';
-        return;
-      }
-      const controls = [...fields];
-      controls.forEach(control => { control.disabled = true; });
-      feedback.textContent = 'Publicando enlace…';
-      try {
-        await store.save(selected, material);
-        if (!active) return;
-        fields.titulo.value = '';
-        fields.url.value = '';
-        feedback.textContent = 'Enlace publicado en ' + listFormat.format(selected.map(key => courses[key]))
-          + ' · ' + listFormat.format(selectedGrades.map(id => grades[id])) + '.';
-      } catch (error) {
-        if (active) feedback.textContent = error.code === 'permission-denied'
-          ? 'Firebase aún no ha habilitado la publicación para esta cuenta.'
-          : 'No se pudo publicar el enlace. Inténtalo nuevamente.';
-      } finally {
-        if (active) controls.forEach(control => { control.disabled = false; });
-      }
-    };
-  }
   return () => { active = false; unsubscribe(); };
+}
+
+export function mountActivity(main, store) {
+  let active = true;
+  main.innerHTML = '<header class="detail-head"><p class="detail-label">Bienvenido, Carlos Ceverino</p><h1>Crear actividad</h1></header>'
+    + '<form class="material-form">'
+      + checkboxes('Cursos destinatarios', 'curso', courses)
+      + checkboxes('Grados destinatarios', 'grado', grades)
+      + '<div class="form-fields">'
+      + '<label>Tipo de material<select name="tipo">' + options(types) + '</select></label>'
+      + '<label class="wide">Título del material<input name="titulo" maxlength="160" required></label>'
+      + '<label class="wide">Enlace<input name="url" type="url" maxlength="2048" placeholder="https://" required></label></div>'
+      + '<button type="submit">Publicar enlace</button><p role="status" class="feedback"></p></form>';
+  const form = main.querySelector('form');
+  const fields = form.elements;
+  const feedback = form.querySelector('.feedback');
+  const button = form.querySelector('button');
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const selection = new FormData(form);
+    const selected = selection.getAll('curso');
+    if (!selected.length) {
+      feedback.textContent = 'Marca al menos un curso para publicar el enlace.';
+      form.querySelector('[name="curso"]').focus();
+      return;
+    }
+    const selectedGrades = selection.getAll('grado');
+    if (!selectedGrades.length) {
+      feedback.textContent = 'Marca al menos un grado para publicar el enlace.';
+      form.querySelector('[name="grado"]').focus();
+      return;
+    }
+    const material = { grados: selectedGrades, tipo: fields.tipo.value,
+      titulo: fields.titulo.value.trim(), url: fields.url.value.trim() };
+    if (!material.titulo || !safeUrl(material.url)) {
+      feedback.textContent = 'Escribe un título y un enlace que comience con https:// o http://.';
+      return;
+    }
+    const controls = [...fields];
+    controls.forEach(control => { control.disabled = true; });
+    feedback.textContent = 'Publicando enlace…';
+    try {
+      await store.save(selected, material);
+      if (!active) return;
+      fields.titulo.value = '';
+      fields.url.value = '';
+      feedback.textContent = 'Enlace publicado en ' + listFormat.format(selected.map(key => courses[key]))
+        + ' · ' + listFormat.format(selectedGrades.map(id => grades[id])) + '.';
+    } catch (error) {
+      if (active) feedback.textContent = error.code === 'permission-denied'
+        ? 'Firebase aún no ha habilitado la publicación para esta cuenta.'
+        : 'No se pudo publicar el enlace. Inténtalo nuevamente.';
+    } finally {
+      if (active) controls.forEach(control => { control.disabled = false; });
+    }
+  };
+  return () => { active = false; };
 }

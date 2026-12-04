@@ -1,8 +1,10 @@
-import { courses, mountMaterials } from './materials.js?v=ct3';
+import { courses, mountActivity, mountMaterials } from './materials.js?v=ct4';
 
 export function startPortal(role, store) {
   const permitted = role === 'area' ? Object.keys(courses) : [role];
-  let leaveMaterials;
+  const pages = permitted.map(key => ({ hash: 'curso/' + key, title: courses[key], course: key }));
+  if (role === 'area') pages.push({ hash: 'crear-actividad', title: 'Crear actividad' });
+  let disposeView;
 
   const main = document.querySelector('main');
   const sidebar = document.querySelector('#sidebar');
@@ -31,22 +33,23 @@ export function startPortal(role, store) {
   document.addEventListener('keydown', handleEscape);
 
   function route() {
-    const [routeId, courseId] = location.hash.slice(1).split('/');
-    const course = routeId === 'curso' && permitted.includes(courseId) ? courseId : permitted[0];
-    leaveMaterials?.();
-    document.querySelector('#navigation').replaceChildren(...permitted.map(key => {
+    const current = pages.find(page => page.hash === location.hash.slice(1)) ?? pages[0];
+    disposeView?.();
+    document.querySelector('#navigation').replaceChildren(...pages.map(page => {
       const link = document.createElement('a');
-      link.href = '#curso/' + key;
-      link.textContent = courses[key];
-      if (key === course) {
+      link.href = '#' + page.hash;
+      link.textContent = page.title;
+      if (page === current) {
         link.className = 'active';
         link.setAttribute('aria-current', 'page');
       }
       return link;
     }));
-    document.querySelector('#breadcrumb').textContent = courses[course];
-    document.title = courses[course] + ' · Área de CT';
-    leaveMaterials = mountMaterials(main, course, role, store);
+    document.querySelector('#breadcrumb').textContent = current.title;
+    document.title = current.title + ' · Área de CT';
+    disposeView = current.course
+      ? mountMaterials(main, current.course, role, store)
+      : mountActivity(main, store);
     closeMenu();
     window.scrollTo(0, 0);
   }
@@ -65,7 +68,7 @@ export function startPortal(role, store) {
   window.addEventListener('hashchange', handleRoute);
   route();
   return () => {
-    leaveMaterials?.();
+    disposeView?.();
     window.removeEventListener('hashchange', handleRoute);
     document.removeEventListener('keydown', handleEscape);
     skip.removeEventListener('click', handleSkip);
