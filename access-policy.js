@@ -13,7 +13,7 @@ export function canEnter(claims) {
   return roleFor(claims) !== null;
 }
 
-export function createAccessController({ getClaims, readPortal, clearPortal, showLogin, showPortal, signOut }) {
+export function createAccessController({ getClaims, clearPortal, showLogin, showPortal, signOut }) {
   let generation = 0;
 
   async function update(user) {
@@ -33,17 +33,7 @@ export function createAccessController({ getClaims, readPortal, clearPortal, sho
         await signOut();
         return;
       }
-      const record = ['area', 'fisica'].includes(role)
-        ? await readPortal() : { programas: [], tipos: [] };
-      if (current !== generation) return;
-      // La consola permite pegar todos los materiales en un único campo de texto.
-      const data = typeof record?.contenido === 'string'
-        ? JSON.parse(record.contenido)
-        : record;
-      if (!data || !Array.isArray(data.programas) || !Array.isArray(data.tipos)) {
-        throw new Error('portal/not-configured');
-      }
-      showPortal(data, claims.email, role);
+      showPortal(claims.email, role);
     } catch (error) {
       if (current !== generation) return;
       clearPortal();

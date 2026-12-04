@@ -41,15 +41,18 @@ export function mountMaterials(main, course, role, store) {
   const name = courses[course];
   main.innerHTML = '<header class="detail-head"><p class="detail-label">'
     + (admin ? 'COORDINACIÓN DE ÁREA' : 'COORDINACIÓN DE PLANA')
-    + '</p><h1>Materiales de ' + name + '</h1></header>'
+    + '</p>' + (admin ? '<h1>Bienvenido, Carlos Ceverino</h1>' : '<h1>Materiales de ' + name + '</h1>') + '</header>'
     + (admin ? '<form class="material-form"><h2>Agregar enlace</h2>'
-      + '<div class="form-fields"><label>Curso<select name="curso">' + options(courses) + '</select></label>'
+      + '<fieldset class="course-options"><legend>Cursos destinatarios</legend><div>'
+      + Object.entries(courses).map(([id, label]) => '<label><input type="checkbox" name="curso" value="'
+        + id + '"' + (id === course ? ' checked' : '') + '> ' + label + '</label>').join('')
+      + '</div></fieldset><div class="form-fields">'
       + '<label>Grado<select name="grado">' + options(grades) + '</select></label>'
       + '<label>Tipo de material<select name="tipo">' + options(types) + '</select></label>'
       + '<label class="wide">Título del material<input name="titulo" maxlength="160" required></label>'
       + '<label class="wide">Enlace<input name="url" type="url" maxlength="2048" placeholder="https://" required></label></div>'
       + '<button type="submit">Publicar enlace</button><p role="status" class="feedback"></p></form>' : '')
-    + '<section><div class="section-heading"><h2>Enlaces de la plana</h2></div>'
+    + '<section><div class="section-heading"><h2>Enlaces de ' + name + '</h2></div>'
     + '<div class="filters"><label>Grado<select id="filter-grade"><option value="">Todos los grados</option>'
     + options(grades) + '</select></label><label>Tipo de material<select id="filter-type"><option value="">Todos los tipos</option>'
     + options(types) + '</select></label></div><p id="list-status" class="empty" role="status"></p>'
@@ -90,13 +93,17 @@ export function mountMaterials(main, course, role, store) {
   if (admin) {
     const form = main.querySelector('form');
     const fields = form.elements;
-    fields.curso.value = course;
     const feedback = form.querySelector('.feedback');
     const button = form.querySelector('button');
     form.onsubmit = async event => {
       event.preventDefault();
       if (button.disabled) return;
-      const selected = fields.curso.value;
+      const selected = new FormData(form).getAll('curso');
+      if (!selected.length) {
+        feedback.textContent = 'Marca al menos un curso para publicar el enlace.';
+        form.querySelector('[name="curso"]').focus();
+        return;
+      }
       const material = { grado: fields.grado.value, tipo: fields.tipo.value,
         titulo: fields.titulo.value.trim(), url: fields.url.value.trim() };
       if (!material.titulo || !safeUrl(material.url)) {
@@ -111,7 +118,7 @@ export function mountMaterials(main, course, role, store) {
         if (!active) return;
         fields.titulo.value = '';
         fields.url.value = '';
-        feedback.textContent = 'Enlace publicado en ' + courses[selected] + ' · ' + grades[material.grado] + '.';
+        feedback.textContent = 'Enlace publicado en ' + new Intl.ListFormat('es').format(selected.map(key => courses[key])) + ' · ' + grades[material.grado] + '.';
       } catch (error) {
         if (active) feedback.textContent = error.code === 'permission-denied'
           ? 'Firebase aún no ha habilitado la publicación para esta cuenta.'

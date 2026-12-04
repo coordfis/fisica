@@ -5,7 +5,7 @@ Proyecto Firebase: `fisica-2027---saco-oliveros`. El proyecto ya tiene ingreso c
 | Rol | Cuenta | Acceso desde la página |
 | --- | --- | --- |
 | Área | alexludenah@gmail.com | Consulta y publica en los tres cursos |
-| Física | coord.fis@sacooliveros.edu.pe | Consulta Física y sus programas anteriores |
+| Física | coord.fis@sacooliveros.edu.pe | Consulta Física |
 | Química | Pendiente | Sin acceso hasta registrar el correo |
 | Biología | Pendiente | Sin acceso hasta registrar el correo |
 
@@ -17,10 +17,10 @@ Publicar [firestore.rules](firestore.rules) en Firestore Database → Reglas del
 firebase deploy --only firestore:rules --project fisica-2027---saco-oliveros
 ```
 
-GitHub Pages y las reglas de Firebase se publican por separado. Cada enlace nuevo crea un documento en `cursosCT/{curso}/materiales/{id}`. La colección se crea con el primer enlace. La página lee desde el servidor y actualiza el listado al recibir cambios. Los materiales de Física anteriores se siguen leyendo de `portales/fisica2027`, en su estructura original.
+GitHub Pages y las reglas de Firebase se publican por separado. Cada publicación crea, en una sola operación, un documento por curso seleccionado en `cursosCT/{curso}/materiales/{id}`. La colección se crea con el primer enlace. La página lee desde el servidor y actualiza el listado al recibir cambios.
 
 Cuando se conozcan los correos de Química y Biología, añadir cada correo con su curso en `access-policy.js` y en la función `canReadCourse` de las reglas. Publicar las reglas y el sitio. No habilitar dominios completos. Los permisos de los archivos de Drive se administran en Drive.
 
 ## Comprobación con las cuentas reales
 
-Ingresar como coordinador de área y publicar un enlace de prueba en el curso, grado y tipo elegidos. Abrir el portal en otra sesión con la cuenta de Física y comprobar que aparecen únicamente los enlaces de Física y su archivo por programas. Una cuenta distinta debe quedar fuera. La cuenta de Física debe recibir una denegación si intenta escribir o leer los cursos de Química o Biología mediante el cliente de Firestore.
+Ingresar como coordinador de área y publicar un enlace de prueba en uno o más cursos con el grado y el tipo elegidos. Abrir el portal en otra sesión con la cuenta de Física y comprobar que aparecen únicamente los enlaces de Física. Una cuenta distinta debe quedar fuera. La cuenta de Física debe recibir una denegación si intenta escribir o leer los cursos de Química o Biología mediante el cliente de Firestore.

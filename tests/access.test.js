@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { canEnter, createAccessController } from '../access-policy.js';
 
 const claims = email => ({ email, email_verified: true, firebase: { sign_in_provider: 'google.com' } });
-const portal = { programas: [], tipos: [] };
 
 test('solo permite las dos cuentas verificadas por Google', () => {
   assert.equal(canEnter(claims('alexludenah@gmail.com')), true);
@@ -19,81 +18,49 @@ function harness(overrides = {}) {
   const events = [];
   const controller = createAccessController({
     getClaims: async () => claims('alexludenah@gmail.com'),
-    readPortal: async () => portal,
     clearPortal: () => events.push('clear'),
     showLogin: message => events.push(['login', message]),
-    showPortal: data => events.push(['portal', data]),
+    showPortal: (email, role) => events.push(['portal', email, role]),
     signOut: async () => events.push('signOut'),
     ...overrides
   });
   return { ...controller, events };
 }
 
-test('no consulta materiales sin sesión ni con una cuenta ajena', async () => {
-  let reads = 0;
-  const h = harness({ getClaims: async () => claims('otro@gmail.com'), readPortal: async () => { reads++; return portal; } });
+test('impide el ingreso sin sesión o con una cuenta ajena', async () => {
+  const h = harness({ getClaims: async () => claims('otro@gmail.com') });
   await h.update(null);
   await h.update({});
-  assert.equal(reads, 0);
   assert.ok(h.events.includes('signOut'));
   assert.equal(h.events.some(e => Array.isArray(e) && e[0] === 'portal'), false);
-});
-
-test('no abre si el servidor deniega la lectura', async () => {
-  const h = harness({ readPortal: async () => { throw { code: 'permission-denied' }; } });
-  await h.update({});
-  assert.equal(h.events.some(e => Array.isArray(e) && e[0] === 'portal'), false);
-  assert.ok(h.events.includes('signOut'));
-});
-
-test('solo abre después de recibir los datos del servidor', async () => {
-  const h = harness();
-  await h.update({});
-  assert.deepEqual(h.events.at(-1), ['portal', portal]);
-});
-
-test('abre los materiales guardados en el campo de texto contenido', async () => {
-  const h = harness({ readPortal: async () => ({ contenido: JSON.stringify(portal) }) });
-  await h.update({});
-  assert.deepEqual(h.events.at(-1), ['portal', portal]);
-});
-
-test('un campo contenido inválido mantiene el portal cerrado', async () => {
-  for (const contenido of ['{incompleto', 'null', '{"programas":[]}']) {
-    const h = harness({ readPortal: async () => ({ contenido }) });
-    await h.update({});
-    assert.equal(h.events.some(e => Array.isArray(e) && e[0] === 'portal'), false);
-  }
 });
 
 test('una lectura pendiente no vuelve a abrir el portal después de salir', async () => {
   let finish;
-  const h = harness({ readPortal: () => new Promise(resolve => { finish = resolve; }) });
+  const h = harness({ getClaims: () => new Promise(resolve => { finish = resolve; }) });
   const loading = h.update({});
   await new Promise(resolve => setImmediate(resolve));
   h.cancel();
-  finish(portal);
+  finish(claims('alexludenah@gmail.com'));
   await loading;
   assert.equal(h.events.some(e => Array.isArray(e) && e[0] === 'portal'), false);
 });
 
 test('una respuesta de una cuenta anterior se descarta al cambiar de sesión', async () => {
   let finish;
-  const h = harness({ readPortal: () => new Promise(resolve => { finish = resolve; }) });
+  const h = harness({ getClaims: () => new Promise(resolve => { finish = resolve; }) });
   const loading = h.update({});
   await new Promise(resolve => setImmediate(resolve));
   await h.update(null);
-  finish(portal);
+  finish(claims('alexludenah@gmail.com'));
   await loading;
   assert.equal(h.events.some(e => Array.isArray(e) && e[0] === 'portal'), false);
 });
 
-test('un fallo de red o datos incompletos mantiene el portal cerrado', async () => {
-  for (const readPortal of [async () => { throw new Error('network'); }, async () => ({})]) {
-    const h = harness({ readPortal });
-    await h.update({});
-    assert.equal(h.events.some(e => Array.isArray(e) && e[0] === 'portal'), false);
-  }
+test('un fallo al verificar la identidad mantiene el portal cerrado', async () => {
+  const h = harness({ getClaims: async () => { throw new Error('network'); } });
+  await h.update({});
+  assert.equal(h.events.some(e => Array.isArray(e) && e[0] === 'portal'), false);
 });
 
 test('entrega a la interfaz el rol de la cuenta verificada', async () => {
@@ -107,6 +74,6 @@ test('entrega a la interfaz el rol de la cuenta verificada', async () => {
       showPortal: (...args) => sessions.push(args)
     });
     await h.update({});
-    assert.deepEqual(sessions, [[portal, email, role]]);
+    assert.deepEqual(sessions, [[email, role]]);
   }
 });

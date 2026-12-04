@@ -9,5 +9,3 @@ export const firebaseConfig = Object.freeze({
   appId: '1:763118242659:web:9a9802ca1bda81c3f8e156',
   measurementId: 'G-FTRK9BJPG1'
 });
-
-export const portalDocument = 'portales/fisica2027';

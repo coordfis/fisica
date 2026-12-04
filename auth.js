@@ -1,6 +1,6 @@
-import { firebaseConfig, portalDocument } from './firebase-config.js';
-import { createAccessController } from './access-policy.js?v=ct1';
-import { startPortal } from './app.js?v=ct1';
+import { firebaseConfig } from './firebase-config.js';
+import { createAccessController } from './access-policy.js?v=ct2';
+import { startPortal } from './app.js?v=ct2';
 
 const screen = document.querySelector('#auth-screen');
 const portal = document.querySelector('#portal');
@@ -46,18 +46,12 @@ try {
 
   const access = createAccessController({
     getClaims: async user => (await authSdk.getIdTokenResult(user)).claims,
-    readPortal: async () => {
-      // Exigir respuesta del servidor: nunca abrir a partir de una copia sin verificar.
-      const snapshot = await firestoreSdk.getDocFromServer(firestoreSdk.doc(db, portalDocument));
-      if (!snapshot.exists()) throw new Error('portal/not-configured');
-      return snapshot.data();
-    },
     clearPortal,
     showLogin,
-    showPortal(data, email, role) {
+    showPortal(email, role) {
       notice = '';
       const collectionFor = course => firestoreSdk.collection(db, 'cursosCT', course, 'materiales');
-      disposePortal = startPortal(data, role, {
+      disposePortal = startPortal(role, {
         watch(course, onData, onError) {
           return firestoreSdk.onSnapshot(collectionFor(course), { includeMetadataChanges: true }, snapshot => {
             // Solo mostrar resultados confirmados por el servidor para esta sesión.
@@ -66,8 +60,12 @@ try {
             }
           }, onError);
         },
-        save(course, material) {
-          return firestoreSdk.addDoc(collectionFor(course), material);
+        save(selectedCourses, material) {
+          const batch = firestoreSdk.writeBatch(db);
+          for (const course of selectedCourses) {
+            batch.set(firestoreSdk.doc(collectionFor(course)), material);
+          }
+          return batch.commit();
         }
       });
       document.querySelector('#session-email').textContent = email;
