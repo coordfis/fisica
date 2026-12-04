@@ -5,7 +5,7 @@ const types = {
 };
 const grades = Object.freeze({
   '1': '1ro', '2': '2do', '3': '3ro', '4': '4to', '5': '5to',
-  '5-pre': '5to.pre', '5-uni': '5to-uni', '5-sm': '5to-sm'
+  '5-pre': '5to-pre', '5-uni': '5to-uni', '5-sm': '5to-sm'
 });
 const gradeOrder = Object.keys(grades);
 const listFormat = new Intl.ListFormat('es');
