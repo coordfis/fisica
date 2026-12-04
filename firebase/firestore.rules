@@ -13,11 +13,18 @@ service cloud.firestore {
         || (verifiedGoogle() && course == 'fisica'
           && request.auth.token.email.lower() == 'coord.fis@sacooliveros.edu.pe'));
     }
+    function validGrades(m) {
+      let allowed = ['1', '2', '3', '4', '5', '5-pre', '5-uni', '5-sm'];
+      return ('grados' in m && !('grado' in m) && m.grados is list
+          && m.grados.size() >= 1 && m.grados.size() <= allowed.size()
+          && m.grados.hasOnly(allowed) && m.grados.toSet().size() == m.grados.size())
+        || ('grado' in m && !('grados' in m) && m.grado in allowed);
+    }
     function validMaterial(m) {
-      return m.keys().hasAll(['titulo', 'grado', 'tipo', 'url'])
-        && m.keys().hasOnly(['titulo', 'grado', 'tipo', 'url'])
+      return m.keys().hasAll(['titulo', 'tipo', 'url'])
+        && m.keys().hasOnly(['titulo', 'grado', 'grados', 'tipo', 'url'])
         && m.titulo is string && m.titulo.size() > 0 && m.titulo.size() <= 160
-        && m.grado in ['1', '2', '3', '4', '5']
+        && validGrades(m)
         && m.tipo in ['libros', 'tareas', 'diapositivas', 'practicas', 'evaluaciones', 'otros']
         && m.url is string && m.url.size() <= 2048 && m.url.matches('https?://[^ ]+');
     }

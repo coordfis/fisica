@@ -1,4 +1,4 @@
-import { courses, mountMaterials } from './materials.js?v=ct2';
+import { courses, mountMaterials } from './materials.js?v=ct3';
 
 export function startPortal(role, store) {
   const permitted = role === 'area' ? Object.keys(courses) : [role];

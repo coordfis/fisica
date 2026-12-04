@@ -23,4 +23,4 @@ Cuando se conozcan los correos de Química y Biología, añadir cada correo con 
 
 ## Comprobación con las cuentas reales
 
-Ingresar como coordinador de área y publicar un enlace de prueba en uno o más cursos con el grado y el tipo elegidos. Abrir el portal en otra sesión con la cuenta de Física y comprobar que aparecen únicamente los enlaces de Física. Una cuenta distinta debe quedar fuera. La cuenta de Física debe recibir una denegación si intenta escribir o leer los cursos de Química o Biología mediante el cliente de Firestore.
+Ingresar como coordinador de área y publicar un enlace de prueba en uno o más cursos y grados con el tipo de material elegido. Abrir el portal en otra sesión con la cuenta de Física y comprobar que aparecen únicamente los enlaces de Física. Una cuenta distinta debe quedar fuera. La cuenta de Física debe recibir una denegación si intenta escribir o leer los cursos de Química o Biología mediante el cliente de Firestore.

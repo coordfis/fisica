@@ -1,6 +1,6 @@
 import { firebaseConfig } from './firebase-config.js';
 import { createAccessController } from './access-policy.js?v=ct2';
-import { startPortal } from './app.js?v=ct2';
+import { startPortal } from './app.js?v=ct3';
 
 const screen = document.querySelector('#auth-screen');
 const portal = document.querySelector('#portal');

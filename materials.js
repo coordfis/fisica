@@ -3,7 +3,19 @@ const types = {
   libros: 'Libros', diapositivas: 'Diapositivas', tareas: 'Tareas',
   practicas: 'Prácticas', evaluaciones: 'Evaluaciones', otros: 'Otros'
 };
-const grades = Object.fromEntries(['1', '2', '3', '4', '5'].map(n => [n, n + '.º de secundaria']));
+const grades = Object.freeze({
+  '1': '1ro', '2': '2do', '3': '3ro', '4': '4to', '5': '5to',
+  '5-pre': '5to.pre', '5-uni': '5to-uni', '5-sm': '5to-sm'
+});
+const gradeOrder = Object.keys(grades);
+const listFormat = new Intl.ListFormat('es');
+
+function checkboxes(legend, name, entries, checked) {
+  const inputs = Object.entries(entries).map(([id, label]) =>
+    '<label><input type="checkbox" name="' + name + '" value="' + id + '"'
+      + (id === checked ? ' checked' : '') + '> ' + label + '</label>').join('');
+  return '<fieldset class="course-options"><legend>' + legend + '</legend><div>' + inputs + '</div></fieldset>';
+}
 
 function options(entries) {
   return Object.entries(entries).map(([id, label]) => '<option value="' + id + '">' + label + '</option>').join('');
@@ -26,7 +38,7 @@ function card(material) {
   link.rel = 'noopener noreferrer';
   const tag = document.createElement('span');
   tag.className = 'tile-label';
-  tag.textContent = grades[material.grado] + ' · ' + types[material.tipo];
+  tag.textContent = listFormat.format(material.grados.map(id => grades[id])) + ' · ' + types[material.tipo];
   const title = document.createElement('h3');
   title.textContent = material.titulo;
   const action = document.createElement('span');
@@ -43,11 +55,9 @@ export function mountMaterials(main, course, role, store) {
     + (admin ? 'COORDINACIÓN DE ÁREA' : 'COORDINACIÓN DE PLANA')
     + '</p>' + (admin ? '<h1>Bienvenido, Carlos Ceverino</h1>' : '<h1>Materiales de ' + name + '</h1>') + '</header>'
     + (admin ? '<form class="material-form"><h2>Agregar enlace</h2>'
-      + '<fieldset class="course-options"><legend>Cursos destinatarios</legend><div>'
-      + Object.entries(courses).map(([id, label]) => '<label><input type="checkbox" name="curso" value="'
-        + id + '"' + (id === course ? ' checked' : '') + '> ' + label + '</label>').join('')
-      + '</div></fieldset><div class="form-fields">'
-      + '<label>Grado<select name="grado">' + options(grades) + '</select></label>'
+      + checkboxes('Cursos destinatarios', 'curso', courses, course)
+      + checkboxes('Grados destinatarios', 'grado', grades)
+      + '<div class="form-fields">'
       + '<label>Tipo de material<select name="tipo">' + options(types) + '</select></label>'
       + '<label class="wide">Título del material<input name="titulo" maxlength="160" required></label>'
       + '<label class="wide">Enlace<input name="url" type="url" maxlength="2048" placeholder="https://" required></label></div>'
@@ -66,7 +76,7 @@ export function mountMaterials(main, course, role, store) {
   let active = true;
   function render() {
     if (materials === null) return;
-    const visible = materials.filter(item => (!grade.value || item.grado === grade.value)
+    const visible = materials.filter(item => (!grade.value || item.grados.includes(grade.value))
       && (!type.value || item.tipo === type.value));
     list.replaceChildren(...visible.map(card));
     status.textContent = visible.length ? visible.length + (visible.length === 1 ? ' enlace' : ' enlaces')
@@ -77,9 +87,14 @@ export function mountMaterials(main, course, role, store) {
   status.textContent = 'Cargando enlaces…';
   const unsubscribe = store.watch(course, records => {
     if (!active) return;
-    materials = records.filter(item => Object.hasOwn(grades, item.grado) && Object.hasOwn(types, item.tipo)
+    materials = records.map(item => {
+      // El catálogo anterior guardaba un solo grado por material.
+      const assigned = Array.isArray(item.grados) ? item.grados : [item.grado];
+      return { ...item, grados: gradeOrder.filter(id => assigned.includes(id)) };
+    }).filter(item => item.grados.length && Object.hasOwn(types, item.tipo)
       && typeof item.titulo === 'string' && safeUrl(item.url))
-      .sort((a, b) => a.grado.localeCompare(b.grado) || a.titulo.localeCompare(b.titulo, 'es'));
+      .sort((a, b) => gradeOrder.indexOf(a.grados[0]) - gradeOrder.indexOf(b.grados[0])
+        || a.titulo.localeCompare(b.titulo, 'es'));
     render();
   }, error => {
     if (!active) return;
@@ -98,13 +113,20 @@ export function mountMaterials(main, course, role, store) {
     form.onsubmit = async event => {
       event.preventDefault();
       if (button.disabled) return;
-      const selected = new FormData(form).getAll('curso');
+      const selection = new FormData(form);
+      const selected = selection.getAll('curso');
       if (!selected.length) {
         feedback.textContent = 'Marca al menos un curso para publicar el enlace.';
         form.querySelector('[name="curso"]').focus();
         return;
       }
-      const material = { grado: fields.grado.value, tipo: fields.tipo.value,
+      const selectedGrades = selection.getAll('grado');
+      if (!selectedGrades.length) {
+        feedback.textContent = 'Marca al menos un grado para publicar el enlace.';
+        form.querySelector('[name="grado"]').focus();
+        return;
+      }
+      const material = { grados: selectedGrades, tipo: fields.tipo.value,
         titulo: fields.titulo.value.trim(), url: fields.url.value.trim() };
       if (!material.titulo || !safeUrl(material.url)) {
         feedback.textContent = 'Escribe un título y un enlace que comience con https:// o http://.';
@@ -118,7 +140,8 @@ export function mountMaterials(main, course, role, store) {
         if (!active) return;
         fields.titulo.value = '';
         fields.url.value = '';
-        feedback.textContent = 'Enlace publicado en ' + new Intl.ListFormat('es').format(selected.map(key => courses[key])) + ' · ' + grades[material.grado] + '.';
+        feedback.textContent = 'Enlace publicado en ' + listFormat.format(selected.map(key => courses[key]))
+          + ' · ' + listFormat.format(selectedGrades.map(id => grades[id])) + '.';
       } catch (error) {
         if (active) feedback.textContent = error.code === 'permission-denied'
           ? 'Firebase aún no ha habilitado la publicación para esta cuenta.'
